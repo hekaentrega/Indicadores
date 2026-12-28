@@ -35,7 +35,7 @@ export function RequestForm({ kind, session, locations, showToast }: Props) {
     if (!supply) return;
     let alive = true;
     portal
-      .quotas(session)
+      .quotas()
       .then((q) => {
         if (!q.ok) throw new Error(q.error);
         if (alive) setQuotas(q);
@@ -46,7 +46,7 @@ export function RequestForm({ kind, session, locations, showToast }: Props) {
         showToast('No se pudieron consultar tus cupos. Intenta de nuevo en unos minutos.', 'warn');
       });
     return () => void (alive = false);
-  }, [supply, session, showToast]);
+  }, [supply, showToast]);
 
   const select = (key: keyof typeof EMPTY, label: string, options: readonly string[], reset: Partial<typeof EMPTY> = {}) => (
     <div className="form-group">
@@ -75,7 +75,7 @@ export function RequestForm({ kind, session, locations, showToast }: Props) {
     if (needed.some((v) => !v)) return showToast('Completa todos los campos', 'warn');
     setBusy(true);
     try {
-      const done = await portal.create(session, kind, form);
+      const done = await portal.create(kind, form);
       if (!done.ok) return showToast(done.error, 'error');
       showToast(done.aviso ?? `Solicitud creada. Radicado #${done.radicado}`, done.aviso ? 'warn' : 'ok');
       setForm(EMPTY);

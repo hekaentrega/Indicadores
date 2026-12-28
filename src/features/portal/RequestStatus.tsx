@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { portal, type RequestRow, type Session } from '@/lib/api';
+import { portal, type RequestRow } from '@/lib/api';
 
 const PICKUP = ['fecha', 'radicado', 'aliado', 'ciudad', 'direccion', 'estado'] as const;
 const SUPPLY = ['fecha', 'radicado', 'aliado', 'tipoInsumo', 'ciudad', 'cantidad', 'estado', 'guia'] as const;
@@ -12,7 +12,7 @@ const date = (value: string) => {
   return Number.isNaN(d.getTime()) ? value : d.toLocaleString('es-CO', { timeZone: 'America/Bogota' });
 };
 
-export function RequestStatus({ kind, session }: { kind: 'pickups' | 'supplies'; session: Session }) {
+export function RequestStatus({ kind }: { kind: 'pickups' | 'supplies' }) {
   const [rows, setRows] = useState<RequestRow[] | null>(null);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
@@ -21,11 +21,11 @@ export function RequestStatus({ kind, session }: { kind: 'pickups' | 'supplies';
   useEffect(() => {
     let alive = true;
     portal
-      .list(session, kind)
+      .list(kind)
       .then((r) => alive && (r.ok ? setRows(r.rows) : setError(r.error)))
       .catch(() => alive && setError('No se pudo consultar. Intenta de nuevo.'));
     return () => void (alive = false);
-  }, [kind, session]);
+  }, [kind]);
 
   const shown = (rows ?? []).filter((r) => Object.values(r).join(' ').toLowerCase().includes(query.trim().toLowerCase()));
 

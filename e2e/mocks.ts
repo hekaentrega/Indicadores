@@ -30,9 +30,9 @@ export async function mockApi(page: Page) {
     };
     const action = url.split('/api/portal/')[1];
     if (action) return route.fulfill({ json: portal[action] });
-    const json = url.includes('/api/login')
-      ? { ok: true, cedula: '123', nombre: 'Cliente Demo', telefono: '3001112233', sessionToken: 'demo' }
-      : url.includes('/api/dashboard')
+    // Entrar y salir van al servidor real con el usuario de prueba: la cookie es la que protege las páginas.
+    if (/\/api\/log(in|out)$/.test(url)) return route.continue();
+    const json = url.includes('/api/dashboard')
         ? { ok: true, centro: 'CENTRO DEMO', guias, errores: [] }
         : {
             ok: true, telefono: '3009998877', nombreCliente: '<b>x</b>', periodoLabel: 'Historial disponible', totalEnvios: 10,

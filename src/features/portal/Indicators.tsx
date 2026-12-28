@@ -7,7 +7,7 @@ import { toShipments, type Shipment } from '@/domain/shipments';
 import { validateSearch } from '@/domain/validation';
 import { LoadingOverlay } from '@/features/auth/LoadingOverlay';
 import { Dashboard } from '@/features/dashboard/Dashboard';
-import { api, type Session } from '@/lib/api';
+import { api } from '@/lib/api';
 
 export interface SearchResult {
   shipments: Shipment[];
@@ -17,7 +17,7 @@ export interface SearchResult {
   partial: boolean;
 }
 
-export function Indicators({ session, onScore, showToast }: { session: Session; onScore: () => void; showToast: ShowToast }) {
+export function Indicators({ onScore, showToast }: { onScore: () => void; showToast: ShowToast }) {
   const [range, setRange] = useState({ inicio: '', fin: '' });
   const [result, setResult] = useState<SearchResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -29,7 +29,7 @@ export function Indicators({ session, onScore, showToast }: { session: Session; 
     if (problem) return showToast(problem.message, 'warn');
     setBusy(true);
     try {
-      const data = await api.dashboard(session, range.inicio, range.fin);
+      const data = await api.dashboard(range.inicio, range.fin);
       if (!data.ok || data.guias.length === 0) return showToast('No se encontraron envíos en ese rango', 'warn');
       setResult({ shipments: toShipments(data.guias), centro: data.centro || '—', ...range, partial: data.errores.length > 0 });
       setLoading(true);

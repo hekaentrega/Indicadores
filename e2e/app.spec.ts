@@ -16,11 +16,16 @@ test.afterEach(async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
-async function signIn(page: Page) {
-  await page.getByLabel('Usuario').fill('demo');
-  await page.getByLabel('Clave').fill('demo');
+async function enter(page: Page) {
+  await page.getByLabel('Usuario').fill('prueba');
+  await page.getByLabel('Clave').fill('clave-de-prueba');
   await page.getByRole('button', { name: 'HEKA INMERSIÓN' }).click();
-  await page.getByRole('button', { name: 'Indicadores' }).click();
+  await expect(page).toHaveURL('/inicio');
+}
+
+async function signIn(page: Page) {
+  await enter(page);
+  await page.getByRole('link', { name: 'Indicadores' }).click();
   await page.getByLabel('Fecha Inicio').fill('2026-12-01');
   await page.getByLabel('Fecha Fin').fill('2026-12-20');
   await page.getByRole('button', { name: 'ANALIZAR INDICADORES' }).click();
@@ -68,16 +73,13 @@ test('con sesión, el score envía los datos del usuario', async ({ page }) => {
   const sent = await request;
   expect(sent.method()).toBe('POST');
   expect(new URL(sent.url()).search).toBe('');
-  expect(sent.postDataJSON()).toMatchObject({ celular: '3001112233' });
-  expect(sent.headers()['x-session-token']).toBe('demo');
+  expect(sent.postDataJSON()).toMatchObject({ celular: '3000000000' });
 });
 
 test('pide una recogida y consulta su estado', async ({ page }) => {
-  await page.getByLabel('Usuario').fill('demo');
-  await page.getByLabel('Clave').fill('demo');
-  await page.getByRole('button', { name: 'HEKA INMERSIÓN' }).click();
+  await enter(page);
   await expect(page.getByText('Empresas aliadas')).toBeVisible();
-  await page.getByRole('button', { name: 'Solicitar Recogida' }).click();
+  await page.getByRole('link', { name: 'Solicitar Recogida' }).click();
   await page.getByLabel('Ciudad / Municipio').selectOption('CALI / VALLE');
   await page.getByLabel('Dirección').selectOption('Calle 1');
   await page.getByLabel('Barrio').fill('Centro');
@@ -85,11 +87,35 @@ test('pide una recogida y consulta su estado', async ({ page }) => {
   await page.getByLabel('¿Cuántos despachos?').selectOption('1-5');
   const request = page.waitForRequest(/\/api\/portal\/pickup$/);
   await page.getByRole('button', { name: 'Enviar Solicitud' }).click();
-  expect((await request).headers()['x-session-token']).toBe('demo');
+  expect((await request).headers()['x-session-token']).toBeUndefined();
   await expect(page.getByRole('status')).toContainText('123456');
-  await page.getByRole('button', { name: 'Gestión Suministros' }).click();
+  await page.getByRole('link', { name: 'Gestión Suministros' }).click();
   await page.getByRole('radio', { name: 'SERVIENTREGA' }).check();
   await expect(page.getByRole('radio', { name: 'PORTA GUIA UN BOLSILLO' })).toBeVisible();
-  await page.getByRole('button', { name: 'Estado Recogidas' }).click();
+  await page.getByRole('link', { name: 'Estado Recogidas' }).click();
   await expect(page.locator('tbody tr')).toContainText('<img src=x');
 });
+
+test('cada sección tiene su dirección, resiste recargar y se cierra al salir', async ({ page }) => {
+  await enter(page);
+  await page.getByRole('link', { name: 'Estado Suministros' }).click();
+  await expect(page).toHaveURL('/suministros/estado');
+  await expect(page).toHaveTitle('Estado Suministros · Heka Entrega');
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Estado Suministros' })).toBeVisible();
+
+  await page.getByRole('link', { name: 'Inicio' }).click();
+  await expect(page).toHaveURL('/inicio');
+  await page.goBack();
+  await expect(page).toHaveURL('/suministros/estado');
+
+  // La sesión no queda al alcance de los scripts de la página.
+  expect(await page.evaluate(() => document.cookie)).toBe('');
+
+  await page.getByRole('button', { name: 'Salir' }).click();
+  await expect(page).toHaveURL('/');
+  await page.goto('/indicadores');
+  await expect(page).toHaveURL('/');
+});
+

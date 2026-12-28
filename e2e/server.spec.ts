@@ -5,16 +5,21 @@ const range = { fechaInicio: '2026-12-01', fechaFin: '2026-12-10' };
 
 test('sin sesión no se entregan guías', async ({ request }) => {
   expect((await request.post('/api/dashboard', { data: range })).status()).toBe(401);
-  const forged = await request.post('/api/dashboard', { data: range, headers: { 'X-Session-Token': 'a.b.c' } });
+  const forged = await request.post('/api/dashboard', { data: range, headers: { Cookie: '__Host-heka_session=a.b.c' } });
   expect(forged.status()).toBe(401);
 });
 
 test('el usuario de prueba entra y ve sus guías', async ({ request }) => {
   const bad = await request.post('/api/login', { data: { usuario: 'prueba', clave: 'mala' } });
   expect(bad.status()).toBe(401);
-  const login = await (await request.post('/api/login', { data: { usuario: 'prueba', clave: 'clave-de-prueba' } })).json();
-  expect(login.ok).toBe(true);
-  const data = await (await request.post('/api/dashboard', { data: range, headers: { 'X-Session-Token': login.sessionToken } })).json();
+  const login = await request.post('/api/login', { data: { usuario: 'prueba', clave: 'clave-de-prueba' } });
+  expect(await login.json()).not.toHaveProperty('sessionToken');
+  const cookie = login.headers()['set-cookie']!;
+  expect(cookie).toContain('HttpOnly; Secure; SameSite=Lax');
+  const headers = { Cookie: cookie.split(';')[0]! };
+  const data = await (await request.post('/api/dashboard', { data: range, headers })).json();
+  const foreign = { ...headers, 'Sec-Fetch-Site': 'same-site' };
+  expect((await request.post('/api/dashboard', { data: range, headers: foreign })).status()).toBe(401);
   expect(data.centro).toBe('CENTRO DEMO');
   expect(data.guias.length).toBeGreaterThan(0);
 });

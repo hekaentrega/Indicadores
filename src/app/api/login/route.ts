@@ -4,11 +4,19 @@ import { hekaFetch, hekaLogin, loginToken } from '@/server/heka';
 import { clientIp, fail, readBody, reply, route } from '@/server/http';
 import { readIdentity } from '@/server/identity';
 import { allow } from '@/server/rate-limit';
-import { createSession } from '@/server/session';
+import { createSession, sameOrigin, sessionCookie, type Account } from '@/server/session';
 import { obj, text } from '@/server/values';
 
 const sameSecret = (a: string, b: string) =>
   timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
+
+/** Entrega al navegador solo lo que muestra; la sesión viaja en una cookie que no puede leer. */
+async function signedIn(account: Account) {
+  const { cedula, nombre, telefono } = account;
+  const response = reply({ ok: true, cedula, nombre, telefono });
+  response.headers.set('Set-Cookie', sessionCookie(await createSession(account)));
+  return response;
+}
 
 const unconfirmed = (reason: string) => {
   console.error('[login] no se pudo confirmar la cédula:', reason);
@@ -16,6 +24,7 @@ const unconfirmed = (reason: string) => {
 };
 
 export const POST = route('login', async (request) => {
+  if (!sameOrigin(request)) return fail(403, 'Origen no permitido');
   if (!allow(`login-ip:${clientIp(request)}`, 30)) return fail(429, 'Demasiados intentos. Espera 10 minutos.');
   const body = await readBody(request);
   const usuario = (body.usuario ?? '').trim();
@@ -30,7 +39,7 @@ export const POST = route('login', async (request) => {
   const demo = demoCredentials();
   if (demo && usuario === demo.user) {
     if (!sameSecret(clave, demo.password)) return fail(401, 'Credenciales inválidas');
-    return reply({ ok: true, cedula: DEMO_CEDULA, nombre: 'Cliente Demostración', telefono: '3000000000', sessionToken: await createSession({ cedula: DEMO_CEDULA, userId: 'demo', center: '', nombre: 'Cliente Demostración', telefono: '3000000000', email: 'demo@example.com' }) });
+    return signedIn({ cedula: DEMO_CEDULA, userId: 'demo', center: '', nombre: 'Cliente Demostración', telefono: '3000000000', email: 'demo@example.com' });
   }
 
   const { status, data } = await hekaLogin(usuario, clave);
@@ -50,10 +59,5 @@ export const POST = route('login', async (request) => {
 
   const { center, ...profile } = identity;
   const nombre = profile.nombre || text(response.name) || usuario;
-  return reply({
-    ok: true,
-    ...profile,
-    nombre,
-    sessionToken: await createSession({ ...profile, nombre, userId, center, email: usuario }),
-  });
+  return signedIn({ ...profile, nombre, userId, center, email: usuario });
 });

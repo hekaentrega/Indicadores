@@ -30,7 +30,7 @@ const failure = z.object({ ok: z.literal(false), error: text });
 
 const login = z.discriminatedUnion('ok', [
   failure,
-  z.object({ ok: z.literal(true), cedula: text, nombre: text, telefono: text, sessionToken: text }),
+  z.object({ ok: z.literal(true), cedula: text, nombre: text, telefono: text }),
 ]);
 
 const dashboard = z.discriminatedUnion('ok', [
@@ -66,13 +66,15 @@ export type ScoreResult = Extract<z.infer<typeof score>, { ok: true }>;
 const json = { 'Content-Type': 'application/json' };
 
 // Los datos personales van en el cuerpo, nunca en la URL (quedaría en los registros del servidor).
-async function post<T>(schema: z.ZodType<T>, path: string, body: object, token?: string): Promise<T> {
+async function post<T>(schema: z.ZodType<T>, path: string, body: object): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method: 'POST',
-    headers: token ? { ...json, 'X-Session-Token': token } : json,
+    headers: json,
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(120_000),
   });
+  // La sesión venció: se vuelve al ingreso.
+  if (response.status === 401 && path !== 'login') window.location.replace('/');
   return schema.parse(await response.json());
 }
 
@@ -100,18 +102,16 @@ export type Location = z.infer<typeof location>;
 export type RequestRow = z.infer<typeof requestRow>;
 
 export const portal = {
-  profile: (s: Session) => post(profile, 'portal/profile', {}, s.sessionToken),
-  quotas: (s: Session) => post(quotas, 'portal/quotas', {}, s.sessionToken),
-  notices: (s: Session) => post(notices, 'portal/notices', {}, s.sessionToken),
-  list: (s: Session, kind: 'pickups' | 'supplies') => post(rows, `portal/${kind}`, {}, s.sessionToken),
-  create: (s: Session, kind: 'pickup' | 'supply', data: Record<string, string>) =>
-    post(created, `portal/${kind}`, data, s.sessionToken),
+  profile: () => post(profile, 'portal/profile', {}),
+  quotas: () => post(quotas, 'portal/quotas', {}),
+  notices: () => post(notices, 'portal/notices', {}),
+  list: (kind: 'pickups' | 'supplies') => post(rows, `portal/${kind}`, {}),
+  create: (kind: 'pickup' | 'supply', data: Record<string, string>) => post(created, `portal/${kind}`, data),
 };
 
 export const api = {
   login: (usuario: string, clave: string) => post(login, 'login', { usuario, clave }),
-  dashboard: (session: Session, fechaInicio: string, fechaFin: string) =>
-    post(dashboard, 'dashboard', { fechaInicio, fechaFin }, session.sessionToken),
-  score: (telefono: string, nombre: string, celular: string, token?: string) =>
-    post(score, 'score', { telefono, nombre, celular }, token),
+  logout: () => post(z.object({ ok: z.boolean() }), 'logout', {}),
+  dashboard: (fechaInicio: string, fechaFin: string) => post(dashboard, 'dashboard', { fechaInicio, fechaFin }),
+  score: (telefono: string, nombre: string, celular: string) => post(score, 'score', { telefono, nombre, celular }),
 };

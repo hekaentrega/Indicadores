@@ -47,7 +47,7 @@ export function ScoreModal({ open, session, onClose }: { open: boolean; session:
     setBusy(true);
     setFeedback({ type: 'ok', title: 'Buscando…', message: 'Consultando historial del destinatario.' });
     try {
-      const data = await api.score(digits(form.telefono), form.nombre.trim(), digits(form.celular), session?.sessionToken);
+      const data = await api.score(digits(form.telefono), form.nombre.trim(), digits(form.celular));
       if (!data.ok) return fail('No se pudo calcular', data.error || 'Error al consultar el score.');
       if (!data.totalEnvios)
         return fail('Sin historial', 'No se encontraron entregas ni devoluciones para este teléfono. Verifica el número e intenta de nuevo.');
