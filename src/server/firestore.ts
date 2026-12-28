@@ -51,11 +51,19 @@ const equals = (fieldPath: string, value: string) => ({
 });
 
 /** Guías de un centro de costo, paginadas. `complete` es falso si se alcanzó el tope. */
-export async function guidesByCenter(token: string, center: string, pageSize = 300, maxPages = 8) {
+export async function guidesByCenter(
+  token: string,
+  center: string,
+  pageSize = 300,
+  maxPages = 8,
+  /** `fields` trae solo esos campos; `deadline` (ms) corta la lectura y la marca incompleta. */
+  { fields, deadline = Infinity }: { fields?: string[]; deadline?: number } = {},
+) {
   const documents: Json[] = [];
-  for (let page = 0; page < maxPages; page++) {
+  for (let page = 0; page < maxPages && Date.now() < deadline; page++) {
     const last = text(documents.at(-1)?.name);
     const batch = await runQuery(token, {
+      ...(fields && { select: { fields: fields.map((fieldPath) => ({ fieldPath })) } }),
       where: equals('centro_de_costo', center),
       orderBy: [{ field: { fieldPath: '__name__' }, direction: 'ASCENDING' }],
       limit: pageSize,

@@ -89,40 +89,43 @@ export function createdDay(value: unknown): string {
 
 const V2_FIELDS = '&specific_fields=distributor_id,createdAt,company_name_id,guide_number';
 
-async function hekaGuides(center: string, from: string) {
+/** Lo único que necesita el conteo; `createTime` llega siempre. */
+const GUIDE_FIELDS = ['numeroGuia', 'guia_transportadora', 'transportadora'].flatMap((f) => [f, `detalles.${f}`]);
+/** Menor que la espera del navegador, contando la última página en curso. */
+const BUDGET_MS = 70_000;
+
+async function hekaGuides(center: string, from: string, deadline: number) {
   // Las guías llegan de la más nueva a la más antigua: al pasar el mes buscado no hace falta seguir.
   const older = (found: Json[]) => found.every((r) => (createdDay(r.createdAt) || from) < from);
-  const search = (query: string) => hekaSearch('shipments/guide/v2', query, 200, V2_FIELDS, older);
+  const search = (query: string) => hekaSearch('shipments/guide/v2', query, 200, V2_FIELDS, older, deadline);
   const direct = await search(center);
   if (direct.rows.length || !center.includes('-')) return direct;
   // Con sufijos como "SellerX-0" la búsqueda no responde: se usa el nombre base y se exige el centro exacto.
   const base = await search(center.replace(/-[^-]*$/, ''));
-  return { rows: base.rows.filter((r) => text(r.company_name_id) === center), complete: base.complete };
+  return base;
 }
 
-/** Guías de Inter y Servientrega del mes anterior. `partial` avisa que la cifra puede estar incompleta. */
-export async function quotasOf(center: string, now = new Date()) {
-  if (!center) {
-    console.warn('[cupos] la cuenta no tiene centro de costo');
-    return { inter: 0, servi: 0, partial: false };
-  }
-  const { from, to } = previousMonth(now);
+async function computeQuotas(center: string, from: string, to: string) {
   const inRange = (day: string) => day >= from && day <= to;
+  const deadline = Date.now() + BUDGET_MS;
 
-  const heka = await hekaGuides(center, from);
-  const fromHeka = heka.rows
-    .filter((r) => !belongsElsewhere(r, center) && inRange(createdDay(r.createdAt)))
+  const heka = await hekaGuides(center, from, deadline);
+  const inMonth = heka.rows.filter((r) => inRange(createdDay(r.createdAt)));
+  // Solo cuentan las guías que declaran este centro; si alguna no declara ninguno, la cifra queda incompleta.
+  const unknownCenter = inMonth.filter((r) => !text(r.company_name_id)).length;
+  const fromHeka = inMonth
+    .filter((r) => text(r.company_name_id) === center)
     .map((r) => ({ guiaTransportadora: text(r.guide_number), transportadora: text(r.distributor_id) }));
 
   let history: RawShipment[] = [];
   let documents = 0;
-  let partial = !heka.complete;
+  let partial = !heka.complete || unknownCenter > 0;
   try {
     const token = await firestoreToken();
     if (!token) partial = true;
     else {
       // Los documentos no vienen ordenados por fecha: hay que leerlos todos.
-      const found = await guidesByCenter(token, center, 500, 100);
+      const found = await guidesByCenter(token, center, 500, 100, { fields: GUIDE_FIELDS, deadline });
       documents = found.documents.length;
       partial ||= !found.complete;
       history = found.documents.map(fromFirestore).filter((g) => inRange(createdDay(g.fechaISO)));
@@ -133,6 +136,33 @@ export async function quotasOf(center: string, now = new Date()) {
   }
   const total = countGuides([...fromHeka, ...history]);
   // Solo cantidades, para poder comprobar el cálculo.
-  console.log('[cupos]', JSON.stringify({ from, to, heka: heka.rows.length, hekaMes: fromHeka.length, firestore: documents, firestoreMes: history.length, ...total, partial }));
+  const hekaSinFecha = heka.rows.filter((r) => !createdDay(r.createdAt)).length;
+  console.log('[cupos]', JSON.stringify({ from, to, heka: heka.rows.length, hekaSinFecha, hekaSinCentro: unknownCenter, hekaMes: fromHeka.length, firestore: documents, firestoreMes: history.length, ...total, partial }));
   return { ...total, partial };
+}
+
+type Quotas = Awaited<ReturnType<typeof computeQuotas>>;
+const cache = new Map<string, { until: number; value: Promise<Quotas> }>();
+export const clearQuotaCache = () => cache.clear();
+
+/**
+ * Guías de Inter y Servientrega del mes anterior. `partial` avisa que la cifra puede estar incompleta.
+ * El resultado se guarda unos minutos y las consultas simultáneas comparten el mismo cálculo.
+ */
+export async function quotasOf(center: string, now = new Date()): Promise<Quotas> {
+  if (!center) {
+    console.warn('[cupos] la cuenta no tiene centro de costo');
+    return { inter: 0, servi: 0, partial: false };
+  }
+  const { from, to } = previousMonth(now);
+  const key = `${center}|${from}`;
+  const saved = cache.get(key);
+  if (saved && saved.until > Date.now()) return saved.value;
+  const entry = { until: Infinity, value: computeQuotas(center, from, to) };
+  cache.set(key, entry);
+  entry.value.then(
+    (result) => (entry.until = Date.now() + (result.partial ? 60_000 : 10 * 60_000)),
+    () => cache.delete(key),
+  );
+  return entry.value;
 }

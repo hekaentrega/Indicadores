@@ -64,11 +64,13 @@ export async function hekaSearch(
   extra = '',
   /** Deja de paginar cuando la página ya no interesa. */
   enough: (found: Json[]) => boolean = () => false,
+  /** Hora límite (ms): al pasarla se devuelve lo leído como incompleto. */
+  deadline = Infinity,
 ) {
   // Las bodegas se filtran por centro de costo; el resto, por texto.
   const filter = path === 'warehouse' ? 'company_name_id' : 'text';
   const rows: Json[] = [];
-  for (let page = 1; page <= maxPages; page++) {
+  for (let page = 1; page <= maxPages && Date.now() < deadline; page++) {
     const data = obj((await serviceFetch(`${path}?page=${page}&${filter}=${encodeURIComponent(query)}${extra}`)).response);
     const found = list(data.rows);
     rows.push(...found);

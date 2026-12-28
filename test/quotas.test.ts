@@ -5,7 +5,7 @@ const firestore = vi.hoisted(() => ({ firestoreToken: vi.fn(), guidesByCenter: v
 vi.mock('../src/server/heka', () => ({ hekaSearch: heka }));
 vi.mock('../src/server/firestore', () => firestore);
 
-const { createdDay, quotasOf } = await import('../src/server/seller');
+const { clearQuotaCache, createdDay, quotasOf } = await import('../src/server/seller');
 
 const now = new Date('2026-12-28T12:00:00Z');
 const row = (guide_number: string, distributor_id: string, createdAt: unknown, company_name_id = 'SellerX') => ({
@@ -21,6 +21,8 @@ const document = (numeroGuia: string, transportadora: string, createTime: string
 });
 
 beforeEach(() => {
+  clearQuotaCache();
+  heka.mockClear();
   vi.spyOn(console, 'log').mockImplementation(() => {});
   vi.spyOn(console, 'error').mockImplementation(() => {});
   firestore.firestoreToken.mockResolvedValue('t');
@@ -58,7 +60,22 @@ describe('cupos de suministros', () => {
     heka.mockResolvedValue({ complete: true, rows: [] });
     firestore.guidesByCenter.mockRejectedValueOnce(new Error('400'));
     expect((await quotasOf('SellerX', now)).partial).toBe(true);
+    clearQuotaCache();
     firestore.guidesByCenter.mockResolvedValueOnce({ complete: false, documents: [] });
     expect((await quotasOf('SellerX', now)).partial).toBe(true);
+  });
+
+  it('no cuenta guías sin centro y avisa que la cifra está incompleta', async () => {
+    heka.mockResolvedValue({ complete: true, rows: [row('1', 'servientrega', '2026-11-10T15:00:00Z', '')] });
+    firestore.guidesByCenter.mockResolvedValue({ complete: true, documents: [] });
+    expect(await quotasOf('SellerX', now)).toEqual({ inter: 0, servi: 0, partial: true });
+  });
+
+  it('reutiliza el cálculo en consultas seguidas y simultáneas', async () => {
+    heka.mockResolvedValue({ complete: true, rows: [] });
+    firestore.guidesByCenter.mockResolvedValue({ complete: true, documents: [] });
+    await Promise.all([quotasOf('SellerX', now), quotasOf('SellerX', now)]);
+    await quotasOf('SellerX', now);
+    expect(heka).toHaveBeenCalledTimes(1);
   });
 });
