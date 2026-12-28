@@ -1,9 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Dashboard } from '@/features/dashboard/Dashboard';
-import { LoadingOverlay } from '@/features/auth/LoadingOverlay';
-import { SearchOverlay, type SearchResult } from '@/features/auth/SearchOverlay';
+import { LoginOverlay } from '@/features/auth/LoginOverlay';
+import { Portal } from '@/features/portal/Portal';
 import { ScoreModal } from '@/features/score/ScoreModal';
 import type { Session } from '@/lib/api';
 import { Starfield } from './Starfield';
@@ -14,8 +13,6 @@ const TOAST_COLORS: Record<ToastType, string> = { ok: '#ffb020', info: '#ffb020'
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
-  const [result, setResult] = useState<SearchResult | null>(null);
-  const [loading, setLoading] = useState(false);
   const [scoreOpen, setScoreOpen] = useState(false);
   const [scoreRun, setScoreRun] = useState(0);
   const [toast, setToast] = useState({ message: '', type: 'ok' as ToastType, visible: false });
@@ -34,34 +31,14 @@ export function App() {
   };
   const closeScore = useCallback(() => setScoreOpen(false), []);
 
-  const onResult = (next: SearchResult) => {
-    setResult(next);
-    setLoading(true);
-  };
-
-  const onLoaded = useCallback(() => {
-    setLoading(false);
-    if (!result) return;
-    if (result.partial)
-      showToast('Algunos datos no pudieron cargarse por completo. Revisa e intenta de nuevo.', 'warn');
-    else if (result.shipments.length === 0) showToast('No se encontraron guías', 'warn');
-    else showToast(`Cargadas ${result.shipments.length} guías`);
-  }, [result, showToast]);
-
   return (
     <>
       <ThemeToggle />
       <Starfield />
-      <SearchOverlay
-        hidden={result !== null}
-        onSession={setSession}
-        onResult={onResult}
-        onScore={openScore}
-        showToast={showToast}
-      />
-      {loading && <LoadingOverlay onDone={onLoaded} />}
-      {result && !loading && (
-        <Dashboard result={result} onScore={openScore} onNewSearch={() => setResult(null)} showToast={showToast} />
+      {session ? (
+        <Portal session={session} onScore={openScore} onExit={() => setSession(null)} showToast={showToast} />
+      ) : (
+        <LoginOverlay onSession={setSession} onScore={openScore} showToast={showToast} />
       )}
       <ScoreModal key={scoreRun} open={scoreOpen} session={session} onClose={closeScore} />
       <div

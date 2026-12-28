@@ -57,10 +57,17 @@ async function serviceFetch(path: string): Promise<Json> {
 }
 
 /** Recorre las páginas de una búsqueda con el token de servicio. `complete` es falso si se alcanzó el tope. */
-export async function hekaSearch(path: 'user' | 'shipments/guide', query: string, maxPages: number) {
+export async function hekaSearch(
+  path: 'user' | 'shipments/guide' | 'shipments/guide/v2' | 'warehouse',
+  query: string,
+  maxPages: number,
+  extra = '',
+) {
+  // Las bodegas se filtran por centro de costo; el resto, por texto.
+  const filter = path === 'warehouse' ? 'company_name_id' : 'text';
   const rows: Json[] = [];
   for (let page = 1; page <= maxPages; page++) {
-    const data = obj((await serviceFetch(`${path}?page=${page}&text=${encodeURIComponent(query)}`)).response);
+    const data = obj((await serviceFetch(`${path}?page=${page}&${filter}=${encodeURIComponent(query)}${extra}`)).response);
     const found = list(data.rows);
     rows.push(...found);
     const pager = obj(data.pager);

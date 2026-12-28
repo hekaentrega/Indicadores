@@ -16,7 +16,7 @@ import '@/styles/globals.css';
 const ICON = 'https://i.imgur.com/3bxAAa2.png';
 
 export const metadata: Metadata = {
-  title: 'HekaEntrega — Indicadores Cliente',
+  title: 'Heka Entrega · Heka Inmersión',
   icons: { icon: ICON, apple: ICON },
 };
 

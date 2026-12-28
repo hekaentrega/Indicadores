@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ShowToast } from '@/components/toast';
-import type { SearchResult } from '@/features/auth/SearchOverlay';
+import type { SearchResult } from '@/features/portal/Indicators';
 import { EMPTY_FILTERS, applyFilters, filterOptions, type Filters, type Shipment } from '@/domain/shipments';
 import { downloadExcel } from '@/lib/export';
 import { Charts } from './Charts';

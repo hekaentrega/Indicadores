@@ -30,7 +30,7 @@ export const POST = route('login', async (request) => {
   const demo = demoCredentials();
   if (demo && usuario === demo.user) {
     if (!sameSecret(clave, demo.password)) return fail(401, 'Credenciales inválidas');
-    return reply({ ok: true, cedula: DEMO_CEDULA, nombre: 'Cliente Demostración', telefono: '3000000000', sessionToken: await createSession({ cedula: DEMO_CEDULA, userId: 'demo', center: '', nombre: 'Cliente Demostración', telefono: '3000000000' }) });
+    return reply({ ok: true, cedula: DEMO_CEDULA, nombre: 'Cliente Demostración', telefono: '3000000000', sessionToken: await createSession({ cedula: DEMO_CEDULA, userId: 'demo', center: '', nombre: 'Cliente Demostración', telefono: '3000000000', email: 'demo@example.com' }) });
   }
 
   const { status, data } = await hekaLogin(usuario, clave);
@@ -54,6 +54,6 @@ export const POST = route('login', async (request) => {
     ok: true,
     ...profile,
     nombre,
-    sessionToken: await createSession({ ...profile, nombre, userId, center }),
+    sessionToken: await createSession({ ...profile, nombre, userId, center, email: usuario }),
   });
 });

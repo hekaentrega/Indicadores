@@ -13,6 +13,12 @@ export interface SearchForm {
 
 const problem = (title: string, message: string, toast: string): Problem => ({ title, message, toast });
 
+export function validateLogin({ usuario, clave }: Pick<SearchForm, 'usuario' | 'clave'>): Problem | null {
+  if (!usuario.trim()) return problem('Usuario requerido', 'Ingresa tu usuario de Heka.', 'Ingresa tu usuario');
+  if (!clave) return problem('Clave requerida', 'Ingresa tu clave.', 'Ingresa tu clave');
+  return null;
+}
+
 export function validateSearch({ usuario, clave, inicio, fin }: SearchForm, today: string): Problem | null {
   if (!usuario.trim()) return problem('Usuario requerido', 'Ingresa tu usuario de Heka.', 'Ingresa tu usuario');
   if (!clave) return problem('Clave requerida', 'Ingresa tu clave.', 'Ingresa tu clave');

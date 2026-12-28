@@ -9,7 +9,7 @@ export function proxy(request: NextRequest) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    "img-src 'self' data: https://i.imgur.com",
+    "img-src 'self' data: https://i.imgur.com https://i.postimg.cc",
     'media-src https://raw.githubusercontent.com',
     "connect-src 'self'",
     "worker-src 'self' blob:",

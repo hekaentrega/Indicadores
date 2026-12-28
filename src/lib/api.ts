@@ -76,6 +76,38 @@ async function post<T>(schema: z.ZodType<T>, path: string, body: object, token?:
   return schema.parse(await response.json());
 }
 
+const location = z.object({ city: text, address: text, phone: text });
+const requestRow = z.object({
+  fecha: text,
+  radicado: text,
+  aliado: text,
+  ciudad: text,
+  estado: text,
+  direccion: text.optional(),
+  tipoInsumo: text.optional(),
+  cantidad: text.optional(),
+  guia: text.optional(),
+});
+const ok = <T extends z.ZodRawShape>(shape: T) =>
+  z.discriminatedUnion('ok', [failure, z.object({ ok: z.literal(true), ...shape })]);
+const profile = ok({ locations: z.array(location) });
+const quotas = ok({ inter: num, servi: num });
+const notices = ok({ imagenes: z.array(z.string()) });
+const rows = ok({ rows: z.array(requestRow) });
+const created = ok({ radicado: text, aviso: z.string().optional() });
+
+export type Location = z.infer<typeof location>;
+export type RequestRow = z.infer<typeof requestRow>;
+
+export const portal = {
+  profile: (s: Session) => post(profile, 'portal/profile', {}, s.sessionToken),
+  quotas: (s: Session) => post(quotas, 'portal/quotas', {}, s.sessionToken),
+  notices: (s: Session) => post(notices, 'portal/notices', {}, s.sessionToken),
+  list: (s: Session, kind: 'pickups' | 'supplies') => post(rows, `portal/${kind}`, {}, s.sessionToken),
+  create: (s: Session, kind: 'pickup' | 'supply', data: Record<string, string>) =>
+    post(created, `portal/${kind}`, data, s.sessionToken),
+};
+
 export const api = {
   login: (usuario: string, clave: string) => post(login, 'login', { usuario, clave }),
   dashboard: (session: Session, fechaInicio: string, fechaFin: string) =>

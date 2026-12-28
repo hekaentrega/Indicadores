@@ -19,6 +19,8 @@ test.afterEach(async ({ page }) => {
 async function signIn(page: Page) {
   await page.getByLabel('Usuario').fill('demo');
   await page.getByLabel('Clave').fill('demo');
+  await page.getByRole('button', { name: 'HEKA INMERSIÓN' }).click();
+  await page.getByRole('button', { name: 'Indicadores' }).click();
   await page.getByLabel('Fecha Inicio').fill('2026-12-01');
   await page.getByLabel('Fecha Fin').fill('2026-12-20');
   await page.getByRole('button', { name: 'ANALIZAR INDICADORES' }).click();
@@ -26,7 +28,7 @@ async function signIn(page: Page) {
 }
 
 test('valida el formulario de entrada', async ({ page }) => {
-  await page.getByRole('button', { name: 'ANALIZAR INDICADORES' }).click();
+  await page.getByRole('button', { name: 'HEKA INMERSIÓN' }).click();
   await expect(page.getByText('Ingresa tu usuario de Heka.')).toBeVisible();
 });
 
@@ -68,4 +70,21 @@ test('con sesión, el score envía los datos del usuario', async ({ page }) => {
   expect(new URL(sent.url()).search).toBe('');
   expect(sent.postDataJSON()).toMatchObject({ celular: '3001112233' });
   expect(sent.headers()['x-session-token']).toBe('demo');
+});
+
+test('pide una recogida y consulta su estado', async ({ page }) => {
+  await page.getByLabel('Usuario').fill('demo');
+  await page.getByLabel('Clave').fill('demo');
+  await page.getByRole('button', { name: 'HEKA INMERSIÓN' }).click();
+  await page.getByLabel('Ciudad / Municipio').selectOption('CALI / VALLE');
+  await page.getByLabel('Dirección').selectOption('Calle 1');
+  await page.getByLabel('Barrio').fill('Centro');
+  await page.getByLabel('Aliado logístico').selectOption('TCC');
+  await page.getByLabel('¿Cuántos despachos?').selectOption('1-5');
+  const request = page.waitForRequest(/\/api\/portal\/pickup$/);
+  await page.getByRole('button', { name: 'Enviar Solicitud' }).click();
+  expect((await request).headers()['x-session-token']).toBe('demo');
+  await expect(page.getByRole('status')).toContainText('123456');
+  await page.getByRole('button', { name: 'Estado Recogidas' }).click();
+  await expect(page.locator('tbody tr')).toContainText('<img src=x');
 });

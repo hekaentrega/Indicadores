@@ -18,9 +18,17 @@ export const guias = Array.from({ length: 48 }, (_, i) => {
 export async function mockApi(page: Page) {
   // Imágenes y video de terceros: las pruebas no dependen de ellos.
   const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
-  await page.route(/i\.imgur\.com|raw\.githubusercontent\.com/, (route) => route.fulfill({ body: pixel, contentType: 'image/png' }));
+  await page.route(/i\.imgur\.com|i\.postimg\.cc|raw\.githubusercontent\.com/, (route) => route.fulfill({ body: pixel, contentType: 'image/png' }));
   await page.route('**/api/**', (route) => {
     const url = route.request().url();
+    const portal: Record<string, object> = {
+      profile: { ok: true, locations: [{ city: 'CALI / VALLE', address: 'Calle 1', phone: '3000000000' }] },
+      notices: { ok: true, imagenes: [] },
+      pickup: { ok: true, radicado: '123456' },
+      pickups: { ok: true, rows: [{ fecha: '2026-12-20T15:00:00Z', radicado: '123456', aliado: 'TCC', ciudad: 'CALI / VALLE', direccion: '<img src=x onerror="window.pwned=1">', estado: 'Asignada' }] },
+    };
+    const action = url.split('/api/portal/')[1];
+    if (action) return route.fulfill({ json: portal[action] });
     const json = url.includes('/api/login')
       ? { ok: true, cedula: '123', nombre: 'Cliente Demo', telefono: '3001112233', sessionToken: 'demo' }
       : url.includes('/api/dashboard')

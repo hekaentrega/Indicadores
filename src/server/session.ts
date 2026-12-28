@@ -9,6 +9,7 @@ export interface Account {
   center: string;
   nombre: string;
   telefono: string;
+  email: string;
 }
 
 function key() {
@@ -34,6 +35,7 @@ export async function readSession(request: Request): Promise<Account | null> {
       center: text(payload.center),
       nombre: text(payload.nombre),
       telefono: text(payload.telefono),
+      email: text(payload.email),
     };
   } catch {
     return null;
