@@ -7,8 +7,10 @@ import { portal, type Location, type Session } from '@/lib/api';
 import { Indicators } from './Indicators';
 import { RequestForm } from './RequestForm';
 import { RequestStatus } from './RequestStatus';
+import { Welcome } from './Welcome';
 
 const SECTIONS = [
+  ['home', 'fa-house', 'Inicio'],
   ['pickup', 'fa-truck', 'Solicitar Recogida'],
   ['pickups', 'fa-clock-rotate-left', 'Estado Recogidas'],
   ['supply', 'fa-box', 'Gestión Suministros'],
@@ -25,11 +27,19 @@ interface Props {
 }
 
 export function Portal({ session, onScore, onExit, showToast }: Props) {
-  const [section, setSection] = useState<Section>('pickup');
+  const [section, setSection] = useState<Section>('home');
   const [locations, setLocations] = useState<Location[] | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
   const [notice, setNotice] = useState(0);
-  const closeNotices = useCallback(() => setNotices([]), []);
+  const [showNotices, setShowNotices] = useState(false);
+  const closeNotices = useCallback(() => setShowNotices(false), []);
+  const open = (next: Section) => {
+    setSection(next);
+    if (next === 'pickup' && notices.length) {
+      setNotice(0);
+      setShowNotices(true);
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -53,7 +63,7 @@ export function Portal({ session, onScore, onExit, showToast }: Props) {
       <nav className="portal-nav">
         <div className="brand">HEKA ENTREGA</div>
         {SECTIONS.map(([key, icon, label]) => (
-          <button key={key} type="button" aria-current={section === key ? 'page' : undefined} onClick={() => setSection(key)}>
+          <button key={key} type="button" aria-current={section === key ? 'page' : undefined} onClick={() => open(key)}>
             <i className={`fas ${icon}`} /> {label}
           </button>
         ))}
@@ -65,13 +75,14 @@ export function Portal({ session, onScore, onExit, showToast }: Props) {
         </button>
       </nav>
       <div className="portal-main">
+        {section === 'home' && <Welcome />}
         {(section === 'pickup' || section === 'supply') && (
           <RequestForm key={section} kind={section} session={session} locations={locations} showToast={showToast} />
         )}
         {(section === 'pickups' || section === 'supplies') && <RequestStatus key={section} kind={section} session={session} />}
         {section === 'indicators' && <Indicators session={session} onScore={onScore} showToast={showToast} />}
       </div>
-      <Modal id="modalNotices" open={notices.length > 0} label="Información importante" onClose={closeNotices}>
+      <Modal id="modalNotices" open={showNotices} label="Información importante" onClose={closeNotices}>
         <div className="modal-header">
           <h2>Información Importante</h2>
         </div>

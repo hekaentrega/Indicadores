@@ -22,25 +22,41 @@ export async function centerOf(account: Account): Promise<string> {
 export function toLocations(warehouses: Json[]): Location[] {
   const byAddress = new Map<string, Location>();
   for (const warehouse of warehouses) {
+    // La ciudad llega como texto o como objeto, con o sin departamento.
     const city = obj(warehouse.city);
-    const name = text(city.label);
+    const name = text(warehouse.city) || text(city.label) || text(city.name);
     const state = text(obj(city.state).label);
     const address = text(warehouse.address);
-    if (!address || !name || !state || byAddress.has(address)) continue;
+    if (!address || !name || byAddress.has(address)) continue;
     byAddress.set(address, {
-      city: `${name} / ${state}`,
+      city: state ? `${name} / ${state}` : name,
       address,
-      phone: text(obj(warehouse.user).phone),
+      phone: text(obj(warehouse.user).phone) || text(warehouse.phone),
       interCode: text(list(warehouse.conveyors).find((c) => c.id === 'interrapidisimo')?.code),
     });
   }
   return [...byAddress.values()];
 }
 
+/**
+ * Heka ya filtra las bodegas por centro de costo en la consulta, y no siempre lo repite en cada una.
+ * Se descartan las que declaran otro centro distinto.
+ */
+export function belongsElsewhere(warehouse: Json, center: string): boolean {
+  const declared = text(warehouse.company_name_id) || text(obj(warehouse.user).company_name_id);
+  return declared !== '' && declared !== center;
+}
+
 export async function locationsOf(center: string): Promise<Location[]> {
-  if (!center) return [];
+  if (!center) {
+    console.warn('[bodegas] la cuenta no tiene centro de costo');
+    return [];
+  }
   const { rows } = await hekaSearch('warehouse', center, 10);
-  return toLocations(rows.filter((row) => text(row.company_name_id) === center));
+  const locations = toLocations(rows.filter((row) => !belongsElsewhere(row, center)));
+  // Solo nombres de campos, sin datos, para diagnosticar una respuesta inesperada.
+  if (!locations.length) console.warn('[bodegas] sin direcciones', rows.length, Object.keys(rows[0] ?? {}).join(','));
+  return locations;
 }
 
 /** Primer y último día del mes anterior en Bogotá. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countGuides, previousMonth, toLocations } from '../src/server/seller';
+import { belongsElsewhere, countGuides, previousMonth, toLocations } from '../src/server/seller';
 
 describe('portal', () => {
   it('calcula el mes anterior en Bogotá, también en enero', () => {
@@ -13,6 +13,13 @@ describe('portal', () => {
     expect(
       countGuides([guide('1', 'INTERRAPIDISIMO'), guide('1', 'INTERRAPIDISIMO'), guide('2', 'servientrega'), guide('3', 'TCC')]),
     ).toEqual({ inter: 1, servi: 1 });
+  });
+
+  it('descarta solo las bodegas que declaran otro centro', () => {
+    expect(belongsElsewhere({}, 'A')).toBe(false);
+    expect(belongsElsewhere({ company_name_id: 'A' }, 'A')).toBe(false);
+    expect(belongsElsewhere({ user: { company_name_id: 'B' } }, 'A')).toBe(true);
+    expect(toLocations([{ address: 'Calle 2', city: 'Cali' }])[0]?.city).toBe('Cali');
   });
 
   it('convierte las bodegas en direcciones sin repetir', () => {

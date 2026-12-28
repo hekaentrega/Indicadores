@@ -24,6 +24,7 @@ export async function mockApi(page: Page) {
     const portal: Record<string, object> = {
       profile: { ok: true, locations: [{ city: 'CALI / VALLE', address: 'Calle 1', phone: '3000000000' }] },
       notices: { ok: true, imagenes: [] },
+      quotas: { ok: true, inter: 5, servi: 7 },
       pickup: { ok: true, radicado: '123456' },
       pickups: { ok: true, rows: [{ fecha: '2026-12-20T15:00:00Z', radicado: '123456', aliado: 'TCC', ciudad: 'CALI / VALLE', direccion: '<img src=x onerror="window.pwned=1">', estado: 'Asignada' }] },
     };
