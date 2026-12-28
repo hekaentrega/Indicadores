@@ -185,13 +185,15 @@ function datosRecogida(p, primero) {
 // ---------- suministros ----------
 function crearSuministro(p) {
   if (['SERVIENTREGA', 'INTER RAPIDISIMO'].indexOf(p.aliado) < 0) return { ok: false, error: 'Aliado no válido' };
+  if (!texto(p.seller)) return { ok: false, error: 'Tu cuenta no tiene centro de costo' };
   var radicado = nuevoRadicado();
   var ahora = new Date();
   var mes = Utilities.formatDate(ahora, ZONA, 'yyyy-MM');
 
   var repetida = conBloqueo(function () {
     var ya = filas(prop('SHEET_SUMINISTROS'), 'Suministros').some(function (f) {
-      return texto(f[2]).replace(/^'/, '') === p.cedula && texto(f[6]) === p.aliado &&
+      // El cupo es del centro de costo: una solicitud por centro (o documento), aliado y mes.
+      return (texto(f[2]) === p.cedula || texto(f[3]) === p.seller) && texto(f[6]) === p.aliado &&
         f[0] instanceof Date && Utilities.formatDate(f[0], ZONA, 'yyyy-MM') === mes;
     });
     if (!ya) {

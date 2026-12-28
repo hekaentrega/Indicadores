@@ -40,7 +40,7 @@ export function toLocations(warehouses: Json[]): Location[] {
 export async function locationsOf(center: string): Promise<Location[]> {
   if (!center) return [];
   const { rows } = await hekaSearch('warehouse', center, 10);
-  return toLocations(rows.filter((row) => !row.company_name_id || text(row.company_name_id) === center));
+  return toLocations(rows.filter((row) => text(row.company_name_id) === center));
 }
 
 /** Primer y último día del mes anterior en Bogotá. */
@@ -76,7 +76,7 @@ export async function quotasOf(center: string) {
   };
   const { rows } = await hekaSearch('shipments/guide/v2', center, 40, '&specific_fields=distributor_id,createdAt,company_name_id,guide_number');
   const fromHeka = rows
-    .filter((r) => (!r.company_name_id || text(r.company_name_id) === center) && inRange(text(r.createdAt)))
+    .filter((r) => text(r.company_name_id) === center && inRange(text(r.createdAt)))
     .map((r) => ({ guiaTransportadora: text(r.guide_number), transportadora: text(r.distributor_id) }));
 
   let history: RawShipment[] = [];
