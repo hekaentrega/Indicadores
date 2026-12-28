@@ -1,0 +1,67 @@
+import { expect, test, type Page } from '@playwright/test';
+import { mockApi } from './mocks';
+
+let problems: string[];
+
+test.beforeEach(async ({ page }) => {
+  problems = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  await mockApi(page);
+  await page.goto('/');
+});
+
+test.afterEach(async ({ page }) => {
+  expect(await page.evaluate(() => 'pwned' in window)).toBe(false);
+  expect(problems).toEqual([]);
+});
+
+async function signIn(page: Page) {
+  await page.getByLabel('Usuario').fill('demo');
+  await page.getByLabel('Clave').fill('demo');
+  await page.getByLabel('Fecha Inicio').fill('2026-12-01');
+  await page.getByLabel('Fecha Fin').fill('2026-12-20');
+  await page.getByRole('button', { name: 'ANALIZAR INDICADORES' }).click();
+  await expect(page.locator('#dashboard')).toBeVisible({ timeout: 20_000 });
+}
+
+test('valida el formulario de entrada', async ({ page }) => {
+  await page.getByRole('button', { name: 'ANALIZAR INDICADORES' }).click();
+  await expect(page.getByText('Ingresa tu usuario de Heka.')).toBeVisible();
+});
+
+test('entra, filtra, abre el detalle y exporta', async ({ page }) => {
+  await signIn(page);
+  await expect(page.getByText('Centro: CENTRO DEMO · 48 guías')).toBeVisible();
+
+  await page.getByLabel('Buscar guía').fill('240001007');
+  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await page.locator('tbody tr').click();
+  await expect(page.getByRole('dialog', { name: 'Detalle de guía' })).toContainText('<img src=x');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await expect(page.locator('tbody tr')).toHaveCount(48);
+
+  const download = page.waitForEvent('download');
+  await page.getByTitle('Exportar Excel').click();
+  expect((await download).suggestedFilename()).toMatch(/^Heka_Indicadores_.*\.xlsx$/);
+});
+
+test('consulta el score sin sesión', async ({ page }) => {
+  await page.getByRole('button', { name: 'Score del Cliente' }).click();
+  await page.getByLabel('Tu nombre').fill('Ana Ruiz');
+  await page.getByLabel('Tu celular').fill('3001112233');
+  await page.getByLabel('Celular del destinatario').fill('3009998877');
+  await page.getByRole('button', { name: 'CALCULAR SCORE' }).click();
+  await expect(page.getByText('SÍ ENVIAR')).toBeVisible();
+});
+
+test('con sesión, el score envía los datos del usuario', async ({ page }) => {
+  await signIn(page);
+  await page.getByRole('button', { name: 'Score del Cliente' }).first().click();
+  await page.getByLabel('Celular del destinatario').fill('3009998877');
+  const request = page.waitForRequest(/score_indicadores/);
+  await page.getByRole('button', { name: 'CALCULAR SCORE' }).click();
+  expect(new URL((await request).url()).searchParams.get('celular')).toBe('3001112233');
+});
