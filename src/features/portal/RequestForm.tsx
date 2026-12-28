@@ -26,7 +26,8 @@ const EMPTY = { ciudad: '', direccion: '', barrio: '', localidad: '', aliado: ''
 
 export function RequestForm({ kind, session, locations, showToast }: Props) {
   const [form, setForm] = useState(EMPTY);
-  const [quotas, setQuotas] = useState<{ inter: number; servi: number } | null>(null);
+  const [quotas, setQuotas] = useState<{ inter: number; servi: number; partial: boolean } | null>(null);
+  const [quotaError, setQuotaError] = useState(false);
   const [busy, setBusy] = useState(false);
   const supply = kind === 'supply';
 
@@ -35,8 +36,15 @@ export function RequestForm({ kind, session, locations, showToast }: Props) {
     let alive = true;
     portal
       .quotas(session)
-      .then((q) => alive && q.ok && setQuotas(q))
-      .catch(() => alive && showToast('No se pudieron consultar tus cupos', 'warn'));
+      .then((q) => {
+        if (!q.ok) throw new Error(q.error);
+        if (alive) setQuotas(q);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setQuotaError(true);
+        showToast('No se pudieron consultar tus cupos. Intenta de nuevo en unos minutos.', 'warn');
+      });
     return () => void (alive = false);
   }, [supply, session, showToast]);
 
@@ -110,9 +118,10 @@ export function RequestForm({ kind, session, locations, showToast }: Props) {
       <div className="portal-grid">
         {fixed('# Documento', session.cedula)}
         {fixed('Nombre y Apellido', session.nombre)}
-        {supply && fixed('Aprobados Inter Rapidísimo', quotas?.inter ?? 'Consultando…')}
-        {supply && fixed('Aprobados Servientrega', quotas?.servi ?? 'Consultando…')}
+        {supply && fixed('Aprobados Inter Rapidísimo', quotas?.inter ?? (quotaError ? 'No disponible' : 'Consultando…'))}
+        {supply && fixed('Aprobados Servientrega', quotas?.servi ?? (quotaError ? 'No disponible' : 'Consultando…'))}
       </div>
+      {quotas?.partial && <p className="portal-note">No pudimos revisar todo tu historial: la cifra puede ser menor a la real.</p>}
     </fieldset>
   );
 

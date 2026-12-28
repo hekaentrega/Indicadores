@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 
 const LINK_DISTANCE = 130;
 
-/** Fondo de constelaciones, fijo y sin animación. */
+/** Fondo de constelaciones: anclado a la ventana y siempre en movimiento suave, a pedido del negocio. */
 export function Starfield() {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -15,6 +15,7 @@ export function Starfield() {
 
     let w = 0;
     let h = 0;
+    let frame = 0;
     const resize = () => {
       w = canvas.width = window.innerWidth;
       h = canvas.height = window.innerHeight;
@@ -25,7 +26,10 @@ export function Starfield() {
       x: Math.random() * w,
       y: Math.random() * h,
       r: Math.random() * 1.4 + 0.3,
+      vx: (Math.random() - 0.5) * 0.15,
+      vy: (Math.random() - 0.5) * 0.15,
       alpha: Math.random() * 0.6 + 0.2,
+      pulse: Math.random() * Math.PI * 2,
     }));
 
     const dot = (x: number, y: number, radius: number, color: string) => {
@@ -55,23 +59,21 @@ export function Starfield() {
       });
 
       for (const s of stars) {
-        const alpha = Math.min(1, s.alpha * (light ? 0.8 : 0.7));
+        s.x = (s.x + s.vx + w) % w;
+        s.y = (s.y + s.vy + h) % h;
+        s.pulse += 0.02;
+        const alpha = Math.min(1, s.alpha * (0.7 + 0.3 * Math.sin(s.pulse)) * (light ? 1.1 : 1));
         dot(s.x, s.y, s.r * (light ? 1.3 : 1), `rgba(${point}, ${alpha})`);
         if (s.r > 0.8) dot(s.x, s.y, s.r * 4, `rgba(${line}, ${alpha * (light ? 0.22 : 0.15)})`);
       }
+      frame = requestAnimationFrame(draw);
     };
 
-    const onResize = () => {
-      resize();
-      draw();
-    };
-    window.addEventListener('resize', onResize);
-    const theme = new MutationObserver(draw);
-    theme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    window.addEventListener('resize', resize);
     draw();
     return () => {
-      theme.disconnect();
-      window.removeEventListener('resize', onResize);
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', resize);
     };
   }, []);
 

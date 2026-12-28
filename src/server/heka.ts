@@ -62,6 +62,8 @@ export async function hekaSearch(
   query: string,
   maxPages: number,
   extra = '',
+  /** Deja de paginar cuando la página ya no interesa. */
+  enough: (found: Json[]) => boolean = () => false,
 ) {
   // Las bodegas se filtran por centro de costo; el resto, por texto.
   const filter = path === 'warehouse' ? 'company_name_id' : 'text';
@@ -72,7 +74,7 @@ export async function hekaSearch(
     rows.push(...found);
     const pager = obj(data.pager);
     const more = found.length > 0 && (Number(pager.pages) > page || Boolean(pager.nextPage));
-    if (!more) return { rows, complete: true };
+    if (!more || enough(found)) return { rows, complete: true };
   }
   return { rows, complete: false };
 }

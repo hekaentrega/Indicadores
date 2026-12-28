@@ -81,26 +81,58 @@ export function countGuides(guides: Pick<RawShipment, 'guiaTransportadora' | 'tr
   return total;
 }
 
-export async function quotasOf(center: string) {
-  if (!center) return { inter: 0, servi: 0 };
-  const { from, to } = previousMonth();
-  const inRange = (iso: string) => {
-    const date = new Date(iso);
-    if (Number.isNaN(date.getTime())) return false;
-    const day = bogotaDay(date);
-    return day >= from && day <= to;
-  };
-  const { rows } = await hekaSearch('shipments/guide/v2', center, 40, '&specific_fields=distributor_id,createdAt,company_name_id,guide_number');
-  const fromHeka = rows
-    .filter((r) => text(r.company_name_id) === center && inRange(text(r.createdAt)))
+/** `createdAt` de Heka llega como texto o como número (segundos o milisegundos). */
+export function createdDay(value: unknown): string {
+  const date = new Date(typeof value === 'number' ? (value < 1e12 ? value * 1000 : value) : text(value) || NaN);
+  return Number.isNaN(date.getTime()) ? '' : bogotaDay(date);
+}
+
+const V2_FIELDS = '&specific_fields=distributor_id,createdAt,company_name_id,guide_number';
+
+async function hekaGuides(center: string, from: string) {
+  // Las guías llegan de la más nueva a la más antigua: al pasar el mes buscado no hace falta seguir.
+  const older = (found: Json[]) => found.every((r) => (createdDay(r.createdAt) || from) < from);
+  const search = (query: string) => hekaSearch('shipments/guide/v2', query, 200, V2_FIELDS, older);
+  const direct = await search(center);
+  if (direct.rows.length || !center.includes('-')) return direct;
+  // Con sufijos como "SellerX-0" la búsqueda no responde: se usa el nombre base y se exige el centro exacto.
+  const base = await search(center.replace(/-[^-]*$/, ''));
+  return { rows: base.rows.filter((r) => text(r.company_name_id) === center), complete: base.complete };
+}
+
+/** Guías de Inter y Servientrega del mes anterior. `partial` avisa que la cifra puede estar incompleta. */
+export async function quotasOf(center: string, now = new Date()) {
+  if (!center) {
+    console.warn('[cupos] la cuenta no tiene centro de costo');
+    return { inter: 0, servi: 0, partial: false };
+  }
+  const { from, to } = previousMonth(now);
+  const inRange = (day: string) => day >= from && day <= to;
+
+  const heka = await hekaGuides(center, from);
+  const fromHeka = heka.rows
+    .filter((r) => !belongsElsewhere(r, center) && inRange(createdDay(r.createdAt)))
     .map((r) => ({ guiaTransportadora: text(r.guide_number), transportadora: text(r.distributor_id) }));
 
   let history: RawShipment[] = [];
+  let documents = 0;
+  let partial = !heka.complete;
   try {
     const token = await firestoreToken();
-    if (token) history = (await guidesByCenter(token, center)).documents.map(fromFirestore).filter((g) => inRange(g.fechaISO));
+    if (!token) partial = true;
+    else {
+      // Los documentos no vienen ordenados por fecha: hay que leerlos todos.
+      const found = await guidesByCenter(token, center, 500, 100);
+      documents = found.documents.length;
+      partial ||= !found.complete;
+      history = found.documents.map(fromFirestore).filter((g) => inRange(createdDay(g.fechaISO)));
+    }
   } catch (error) {
+    partial = true;
     console.error('[cupos] Firestore:', error instanceof Error ? error.message : error);
   }
-  return countGuides([...fromHeka, ...history]);
+  const total = countGuides([...fromHeka, ...history]);
+  // Solo cantidades, para poder comprobar el cálculo.
+  console.log('[cupos]', JSON.stringify({ from, to, heka: heka.rows.length, hekaMes: fromHeka.length, firestore: documents, firestoreMes: history.length, ...total, partial }));
+  return { ...total, partial };
 }

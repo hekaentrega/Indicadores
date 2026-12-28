@@ -79,6 +79,8 @@ const actions: Record<string, (account: Account, body: Body) => Promise<Response
     // El cupo se calcula aquí: el que muestra la pantalla es solo informativo.
     const quotas = demo(account) ? { inter: 10, servi: 10 } : await quotasOf(where.seller);
     const cantidad = aliado === 'SERVIENTREGA' ? quotas.servi : quotas.inter;
+    if (!cantidad && 'partial' in quotas && quotas.partial)
+      return fail(503, 'No pudimos calcular tu cupo completo. Intenta de nuevo en unos minutos.');
     if (!cantidad) return fail(409, `No tienes suministros aprobados con ${aliado} este mes`);
     if (demo(account)) return reply({ ok: true, radicado: 'DEMO-2' });
     return reply(await sheets('supplies.create', { ...where, aliado, tipoInsumo, cantidad }));

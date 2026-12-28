@@ -91,7 +91,7 @@ const requestRow = z.object({
 const ok = <T extends z.ZodRawShape>(shape: T) =>
   z.discriminatedUnion('ok', [failure, z.object({ ok: z.literal(true), ...shape })]);
 const profile = ok({ locations: z.array(location) });
-const quotas = ok({ inter: num, servi: num });
+const quotas = ok({ inter: num, servi: num, partial: z.boolean().catch(false) });
 const notices = ok({ imagenes: z.array(z.string()) });
 const rows = ok({ rows: z.array(requestRow) });
 const created = ok({ radicado: text, aviso: z.string().optional() });

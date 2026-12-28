@@ -35,7 +35,12 @@ async function runQuery(token: string, structuredQuery: Json): Promise<Json[]> {
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'guias', allDescendants: true }], ...structuredQuery } }),
     signal: AbortSignal.timeout(40_000),
   });
-  if (!response.ok) throw new Error(`Firestore respondió ${response.status}`);
+  if (!response.ok) {
+    // El motivo (por ejemplo, un índice que falta) viene en el cuerpo de la respuesta.
+    const body: unknown = await response.json().catch(() => null);
+    const reason = text(obj(obj(Array.isArray(body) ? body[0] : body).error).message);
+    throw new Error(`Firestore respondió ${response.status} ${reason}`.trim());
+  }
   return list(await response.json())
     .map((item) => obj(item.document))
     .filter((document) => document.name);
