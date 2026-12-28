@@ -77,12 +77,16 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ usuario, clave }),
     }),
+  // Los datos personales van en el cuerpo, nunca en la URL (quedaría en los registros del servidor).
   dashboard: (session: Session, fechaInicio: string, fechaFin: string) =>
-    request(
-      dashboard,
-      `dashboard_indicadores-cliente.php?${new URLSearchParams({ cedula: session.cedula, fechaInicio, fechaFin })}`,
-      { headers: { 'X-Session-Token': session.sessionToken } },
-    ),
+    request(dashboard, 'dashboard_indicadores-cliente.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Session-Token': session.sessionToken },
+      body: JSON.stringify({ cedula: session.cedula, fechaInicio, fechaFin }),
+    }),
   score: (telefono: string, nombre: string, celular: string) =>
-    request(score, `score_indicadores-cliente.php?${new URLSearchParams({ telefono, nombre, celular })}`),
+    request(score, 'score_indicadores-cliente.php', {
+      method: 'POST',
+      body: new URLSearchParams({ telefono, nombre, celular }),
+    }),
 };

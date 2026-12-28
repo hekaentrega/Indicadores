@@ -63,5 +63,8 @@ test('con sesión, el score envía los datos del usuario', async ({ page }) => {
   await page.getByLabel('Celular del destinatario').fill('3009998877');
   const request = page.waitForRequest(/score_indicadores/);
   await page.getByRole('button', { name: 'CALCULAR SCORE' }).click();
-  expect(new URL((await request).url()).searchParams.get('celular')).toBe('3001112233');
+  const sent = await request;
+  expect(sent.method()).toBe('POST');
+  expect(new URL(sent.url()).search).toBe('');
+  expect(new URLSearchParams(sent.postData() ?? '').get('celular')).toBe('3001112233');
 });
