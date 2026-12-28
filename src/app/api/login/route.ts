@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { DEMO_CEDULA, demoCredentials } from '@/server/demo';
-import { hekaFetch, hekaLogin } from '@/server/heka';
+import { hekaFetch, hekaLogin, loginToken } from '@/server/heka';
 import { clientIp, fail, readBody, reply, route } from '@/server/http';
 import { readIdentity } from '@/server/identity';
 import { allow } from '@/server/rate-limit';
@@ -38,7 +38,7 @@ export const POST = route('login', async (request) => {
   if (status >= 400) return fail(status, text(data.message) || text(data.error) || 'Credenciales inválidas');
 
   const response = obj(data.response ?? data);
-  const token = text(response.token) || text(data.token) || text(data.access_token) || text(obj(data.data).token);
+  const token = loginToken(data);
   if (!token) return fail(502, 'No se pudo iniciar sesión. Intenta de nuevo.');
   const userId = text(response.userId);
   if (!userId) return unconfirmed('login_sin_user_id');
