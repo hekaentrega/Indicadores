@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Brand } from '@/components/Brand';
 import { Modal } from '@/components/Modal';
 import type { ShowToast } from '@/components/toast';
 import { portal, type Location, type Session } from '@/lib/api';
@@ -61,7 +62,9 @@ export function Portal({ session, onScore, onExit, showToast }: Props) {
   return (
     <div className="portal">
       <nav className="portal-nav">
-        <div className="brand">HEKA ENTREGA</div>
+        <div className="brand">
+          <Brand />
+        </div>
         {SECTIONS.map(([key, icon, label]) => (
           <button key={key} type="button" aria-current={section === key ? 'page' : undefined} onClick={() => open(key)}>
             <i className={`fas ${icon}`} /> {label}

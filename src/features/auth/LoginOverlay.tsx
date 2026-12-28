@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { Brand } from '@/components/Brand';
 import { Robot, useFeedback } from '@/components/Robot';
 import type { ShowToast } from '@/components/toast';
 import { validateLogin } from '@/domain/validation';
@@ -48,12 +49,12 @@ export function LoginOverlay({ onSession, onScore, showToast }: Props) {
 
   return (
     <div id="searchOverlay">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="corner-logo" src="https://i.imgur.com/3bxAAa2.png" alt="Heka" />
       <div className="search-wrap">
         <Robot feedback={feedback} onDismiss={() => setFeedback(null)} />
         <form className="search-card" onSubmit={enter} noValidate>
-          <h1>HEKA ENTREGA</h1>
+          <h1>
+            <Brand />
+          </h1>
           <p className="subtitle">Ingresa con tu usuario de Heka</p>
           {FIELDS.map(({ name, label, ...input }) => (
             <div className="form-group" key={name}>
