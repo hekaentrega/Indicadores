@@ -6,15 +6,16 @@ import { fromApi, fromFirestore, mergeGuides } from '@/server/guides';
 import { hekaSearch } from '@/server/heka';
 import { clientIp, fail, readBody, reply, route } from '@/server/http';
 import { allow } from '@/server/rate-limit';
-import { sessionCedula } from '@/server/session';
-import { obj, text } from '@/server/values';
+import { isOwnGuide, ownCenter } from '@/server/ownership';
+import { readSession } from '@/server/session';
 
 const realDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
 
 export const POST = route('dashboard', async (request) => {
   // La cédula sale siempre de la sesión firmada, nunca de lo que envíe el navegador.
-  const cedula = await sessionCedula(request);
-  if (!cedula) return fail(401, 'Sesión inválida o expirada');
+  const session = await readSession(request);
+  if (!session) return fail(401, 'Sesión inválida o expirada');
+  const { cedula } = session;
   const { fechaInicio = '', fechaFin = '' } = await readBody(request);
   let valid = false;
   try {
@@ -33,14 +34,12 @@ export const POST = route('dashboard', async (request) => {
   const errores: string[] = [];
   const truncated = 'Hay más guías de las que se pueden consultar de una vez';
 
-  const users = await hekaSearch('user', cedula, 5);
-  const owner = users.rows.find((u) => text(u.document ?? u.identification) === cedula && text(u.company_name_id));
-  const center = text(owner?.company_name_id);
+  const center = session.center || ownCenter((await hekaSearch('user', cedula, 5)).rows, session.userId);
 
   const shipments = await hekaSearch('shipments/guide', cedula, 10);
   if (!shipments.complete) errores.push(truncated);
-  // La búsqueda de Heka es por texto libre: se descartan guías cuyo remitente sea otra persona.
-  const own = shipments.rows.filter((row) => ['', cedula].includes(text(obj(row.seller).document))).map(fromApi);
+  // La búsqueda de Heka es por texto libre: solo se conservan las guías de este remitente.
+  const own = shipments.rows.filter((row) => isOwnGuide(row, cedula)).map(fromApi);
 
   let history: RawShipment[] = [];
   if (center) {

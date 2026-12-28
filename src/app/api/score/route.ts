@@ -7,7 +7,7 @@ import { currentStatus, fromFirestore } from '@/server/guides';
 import { hekaSearch } from '@/server/heka';
 import { clientIp, fail, readBody, reply, route } from '@/server/http';
 import { allow } from '@/server/rate-limit';
-import { sessionCedula } from '@/server/session';
+import { readSession } from '@/server/session';
 import { fullName, obj, text } from '@/server/values';
 
 interface Found {
@@ -16,12 +16,17 @@ interface Found {
 }
 
 export const POST = route('score', async (request) => {
+  const session = await readSession(request).catch(() => null);
+  const ip = clientIp(request);
+  if (!allow(`score:${ip}`, session ? 300 : 30)) return fail(429, 'Demasiadas consultas. Espera unos minutos.');
+
   const body = await readBody(request);
   const phone = digits(body.telefono ?? '');
   if (phone.length < 7 || phone.length > 15) return fail(400, 'Teléfono inválido');
-  const logged = Boolean(request.headers.get('x-session-token') && (await sessionCedula(request)));
-  const ip = clientIp(request);
-  if (!allow(`score:${ip}`, logged ? 300 : 30)) return fail(429, 'Demasiadas consultas. Espera unos minutos.');
+  // Quién consulta: la cuenta de la sesión o, sin ella, los datos que está obligado a dar.
+  const nombre = session ? session.nombre : (body.nombre ?? '').trim().slice(0, 100);
+  const celular = digits(session ? session.telefono : (body.celular ?? ''));
+  if (!session && (nombre.length < 3 || celular.length !== 10)) return fail(400, 'Ingresa tu nombre y tu celular');
 
   const variants = phoneVariants(phone);
   const suffixes = new Set(variants.map((v) => v.slice(-10)));
@@ -60,17 +65,13 @@ export const POST = route('score', async (request) => {
   for (const { nombreDest } of records) if (nombreDest) names.set(nombreDest, (names.get(nombreDest) ?? 0) + 1);
   const topName = [...names].sort((a, b) => b[1] - a[1])[0]?.[0];
 
-  const nombre = (body.nombre ?? '').trim().slice(0, 100);
-  const celular = digits(body.celular ?? '');
-  if (nombre && celular.length === 10) {
-    await logScoreQuery(nombre, celular, phone, ip).catch((error) => console.error('[score] registro:', error.message));
-  }
+  await logScoreQuery(nombre, celular, phone, ip).catch((error) => console.error('[score] registro:', error.message));
 
   return reply({
     ok: true,
     telefono: phone,
     // El nombre de un tercero solo se entrega a quien inició sesión.
-    nombreCliente: (logged && topName) || 'Cliente',
+    nombreCliente: (session && topName) || 'Cliente',
     periodoLabel: 'Historial disponible',
     ...computeScore(records.map((r) => r.estado)),
   });

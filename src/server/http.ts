@@ -17,10 +17,22 @@ export function route(name: string, handler: (request: Request) => Promise<Respo
   };
 }
 
+/** Lee como máximo `limit` bytes; si el cuerpo es mayor, deja de leer y lo descarta. */
+async function readLimited(request: Request, limit: number): Promise<string> {
+  if (!request.body || Number(request.headers.get('content-length')) > limit) return '';
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for await (const chunk of request.body) {
+    size += chunk.byteLength;
+    if (size > limit) return '';
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
 /** Cuerpo JSON como mapa de textos; lo que no sea un texto se descarta. */
 export async function readBody(request: Request): Promise<Record<string, string>> {
-  const raw = await request.text();
-  if (raw.length > 4096) return {};
+  const raw = await readLimited(request, 4096);
   try {
     const data: unknown = JSON.parse(raw);
     if (typeof data !== 'object' || data === null) return {};

@@ -1,5 +1,15 @@
 import { SignJWT, jwtVerify } from 'jose';
 import { required } from './env';
+import { text } from './values';
+
+/** Datos de la cuenta que entró, comprobados al iniciar sesión. */
+export interface Account {
+  cedula: string;
+  userId: string;
+  center: string;
+  nombre: string;
+  telefono: string;
+}
 
 function key() {
   const secret = required('SESSION_SECRET');
@@ -7,17 +17,24 @@ function key() {
   return new TextEncoder().encode(secret);
 }
 
-export const createSession = (cedula: string) =>
-  new SignJWT({ cedula }).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('2h').sign(key());
+export const createSession = (account: Account) =>
+  new SignJWT({ ...account }).setProtectedHeader({ alg: 'HS256' }).setExpirationTime('2h').sign(key());
 
-/** Cédula de la sesión del encabezado X-Session-Token, o `null` si no es válida. */
-export async function sessionCedula(request: Request): Promise<string | null> {
+/** Cuenta del encabezado X-Session-Token, o `null` si no es válido. */
+export async function readSession(request: Request): Promise<Account | null> {
   const token = request.headers.get('x-session-token');
   if (!token) return null;
   const secret = key();
   try {
     const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] });
-    return typeof payload.cedula === 'string' ? payload.cedula : null;
+    if (typeof payload.cedula !== 'string') return null;
+    return {
+      cedula: payload.cedula,
+      userId: text(payload.userId),
+      center: text(payload.center),
+      nombre: text(payload.nombre),
+      telefono: text(payload.telefono),
+    };
   } catch {
     return null;
   }

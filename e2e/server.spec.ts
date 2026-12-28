@@ -27,3 +27,7 @@ test('la búsqueda libre ya no existe y el score valida el teléfono', async ({ 
 test('la página envía su política de seguridad', async ({ request }) => {
   expect((await request.get('/')).headers()['content-security-policy']).toContain("'strict-dynamic'");
 });
+
+test('sin sesión el score exige identificarse', async ({ request }) => {
+  expect((await request.post('/api/score', { data: { telefono: '3001234567' } })).status()).toBe(400);
+});

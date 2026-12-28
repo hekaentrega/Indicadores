@@ -4,6 +4,7 @@ export interface Identity {
   cedula: string;
   nombre: string;
   telefono: string;
+  center: string;
 }
 
 /**
@@ -24,5 +25,6 @@ export function readIdentity(record: Json, email: string, userId: string): Ident
     cedula,
     nombre: fullName(record) || text(record.company_name),
     telefono: text(record.phone) || text(record.alternative_phone),
+    center: text(record.company_name_id),
   };
 }

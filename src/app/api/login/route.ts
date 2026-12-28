@@ -16,6 +16,7 @@ const unconfirmed = (reason: string) => {
 };
 
 export const POST = route('login', async (request) => {
+  if (!allow(`login-ip:${clientIp(request)}`, 30)) return fail(429, 'Demasiados intentos. Espera 10 minutos.');
   const body = await readBody(request);
   const usuario = (body.usuario ?? '').trim();
   const clave = body.clave ?? '';
@@ -23,13 +24,13 @@ export const POST = route('login', async (request) => {
   if (usuario.length > 120 || clave.length > 200) return fail(400, 'Usuario o clave inválidos');
 
   // El tope por usuario no depende de la IP, que se puede intentar falsear.
-  if (!allow(`login-ip:${clientIp(request)}`, 30) || !allow(`login-user:${usuario.toLowerCase()}`, 10))
+  if (!allow(`login-user:${usuario.toLowerCase()}`, 10))
     return fail(429, 'Demasiados intentos. Espera 10 minutos.');
 
   const demo = demoCredentials();
   if (demo && usuario === demo.user) {
     if (!sameSecret(clave, demo.password)) return fail(401, 'Credenciales inválidas');
-    return reply({ ok: true, cedula: DEMO_CEDULA, nombre: 'Cliente Demostración', telefono: '3000000000', sessionToken: await createSession(DEMO_CEDULA) });
+    return reply({ ok: true, cedula: DEMO_CEDULA, nombre: 'Cliente Demostración', telefono: '3000000000', sessionToken: await createSession({ cedula: DEMO_CEDULA, userId: 'demo', center: '', nombre: 'Cliente Demostración', telefono: '3000000000' }) });
   }
 
   const { status, data } = await hekaLogin(usuario, clave);
@@ -47,10 +48,12 @@ export const POST = route('login', async (request) => {
   const identity = readIdentity(obj(record.response), usuario, userId);
   if ('reason' in identity) return unconfirmed(identity.reason);
 
+  const { center, ...profile } = identity;
+  const nombre = profile.nombre || text(response.name) || usuario;
   return reply({
     ok: true,
-    ...identity,
-    nombre: identity.nombre || text(response.name) || usuario,
-    sessionToken: await createSession(identity.cedula),
+    ...profile,
+    nombre,
+    sessionToken: await createSession({ ...profile, nombre, userId, center }),
   });
 });
