@@ -8,18 +8,20 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build && node scripts/csp.mjs",
-    "preview": "node scripts/preview.mjs",
+    "build": "next build",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "start": "next start"
   },
   "dependencies": {
     "@fontsource/inter": "^6.0.1",
     "@fontsource/orbitron": "^6.0.0",
     "@fortawesome/fontawesome-free": "^6.7.2",
     "chart.js": "^4.6.4",
+    "jose": "^6.3.1",
+    "mysql2": "^3.27.0",
     "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

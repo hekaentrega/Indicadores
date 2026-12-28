@@ -1,8 +1,6 @@
 import { z } from 'zod';
 
-const BASE = process.env.NEXT_PUBLIC_API_BASE ?? 'https://hekaintranet.com/INDICADORES';
-
-// El backend mezcla textos y números según la fuente de cada guía.
+// Las fuentes mezclan textos y números en los mismos campos.
 const text = z.union([z.string(), z.number()]).transform(String).catch('');
 const num = z.coerce.number().catch(0);
 
@@ -65,28 +63,23 @@ const score = z.discriminatedUnion('ok', [
 export type Session = Omit<Extract<z.infer<typeof login>, { ok: true }>, 'ok'>;
 export type ScoreResult = Extract<z.infer<typeof score>, { ok: true }>;
 
-async function request<T>(schema: z.ZodType<T>, file: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${BASE}/${file}`, { ...init, signal: AbortSignal.timeout(120_000) });
+const json = { 'Content-Type': 'application/json' };
+
+// Los datos personales van en el cuerpo, nunca en la URL (quedaría en los registros del servidor).
+async function post<T>(schema: z.ZodType<T>, path: string, body: object, token?: string): Promise<T> {
+  const response = await fetch(`/api/${path}`, {
+    method: 'POST',
+    headers: token ? { ...json, 'X-Session-Token': token } : json,
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(120_000),
+  });
   return schema.parse(await response.json());
 }
 
 export const api = {
-  login: (usuario: string, clave: string) =>
-    request(login, 'login_indicadores-cliente.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ usuario, clave }),
-    }),
-  // Los datos personales van en el cuerpo, nunca en la URL (quedaría en los registros del servidor).
+  login: (usuario: string, clave: string) => post(login, 'login', { usuario, clave }),
   dashboard: (session: Session, fechaInicio: string, fechaFin: string) =>
-    request(dashboard, 'dashboard_indicadores-cliente.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Session-Token': session.sessionToken },
-      body: JSON.stringify({ cedula: session.cedula, fechaInicio, fechaFin }),
-    }),
-  score: (telefono: string, nombre: string, celular: string) =>
-    request(score, 'score_indicadores-cliente.php', {
-      method: 'POST',
-      body: new URLSearchParams({ telefono, nombre, celular }),
-    }),
+    post(dashboard, 'dashboard', { fechaInicio, fechaFin }, session.sessionToken),
+  score: (telefono: string, nombre: string, celular: string, token?: string) =>
+    post(score, 'score', { telefono, nombre, celular }, token),
 };

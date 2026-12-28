@@ -61,10 +61,11 @@ test('con sesión, el score envía los datos del usuario', async ({ page }) => {
   await signIn(page);
   await page.getByRole('button', { name: 'Score del Cliente' }).first().click();
   await page.getByLabel('Celular del destinatario').fill('3009998877');
-  const request = page.waitForRequest(/score_indicadores/);
+  const request = page.waitForRequest(/\/api\/score/);
   await page.getByRole('button', { name: 'CALCULAR SCORE' }).click();
   const sent = await request;
   expect(sent.method()).toBe('POST');
   expect(new URL(sent.url()).search).toBe('');
-  expect(new URLSearchParams(sent.postData() ?? '').get('celular')).toBe('3001112233');
+  expect(sent.postDataJSON()).toMatchObject({ celular: '3001112233' });
+  expect(sent.headers()['x-session-token']).toBe('demo');
 });

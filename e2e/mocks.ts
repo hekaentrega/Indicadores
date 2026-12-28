@@ -19,19 +19,17 @@ export async function mockApi(page: Page) {
   // Imágenes y video de terceros: las pruebas no dependen de ellos.
   const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
   await page.route(/i\.imgur\.com|raw\.githubusercontent\.com/, (route) => route.fulfill({ body: pixel, contentType: 'image/png' }));
-  await page.route('https://hekaintranet.com/**', (route) => {
+  await page.route('**/api/**', (route) => {
     const url = route.request().url();
-    const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' };
-    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    const json = url.includes('login_')
+    const json = url.includes('/api/login')
       ? { ok: true, cedula: '123', nombre: 'Cliente Demo', telefono: '3001112233', sessionToken: 'demo' }
-      : url.includes('dashboard_')
+      : url.includes('/api/dashboard')
         ? { ok: true, centro: 'CENTRO DEMO', guias, errores: [] }
         : {
             ok: true, telefono: '3009998877', nombreCliente: '<b>x</b>', periodoLabel: 'Historial disponible', totalEnvios: 10,
             exitosas: 9, devueltas: 1, enProceso: 0, oficina: 0, tasaExito: 90, tasaDev: 10, score: 92, nivel: 'Excelente',
             color: '#22ff88', decision: 'SÍ ENVIAR', recomendacion: 'Puedes despachar con confianza.',
           };
-    return route.fulfill({ json, headers });
+    return route.fulfill({ json });
   });
 }

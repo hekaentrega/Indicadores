@@ -1,6 +1,7 @@
 # Heka Entrega — Indicadores Cliente
 
-Panel estático (Next.js, React, TypeScript) publicado en GitHub Pages. Los datos vienen de la API del backend.
+Aplicación Next.js (React y TypeScript) con su propio backend, alojada como sitio Node.js en Hostinger.
+El backend consulta MySQL, la API de Heka y Firestore.
 
 ## Uso
 
@@ -10,7 +11,7 @@ Requiere Node 24.
 npm ci
 npm run dev        # desarrollo
 npm test           # pruebas unitarias
-npm run build      # compila en out/
+npm run build      # compila para producción
 npm run e2e        # pruebas de navegador (después de build)
 ```
 
@@ -18,18 +19,13 @@ npm run e2e        # pruebas de navegador (después de build)
 
 | Carpeta | Contenido |
 |---|---|
-| `src/domain` | Reglas puras: estados, fechas, indicadores, validaciones |
-| `src/lib` | Cliente de la API (respuestas validadas con Zod) y Excel |
-| `src/features` | Acceso, panel y score |
-| `src/components` | Piezas compartidas |
+| `src/app/api` | Rutas del backend: acceso, panel y score |
+| `src/server` | Solo servidor: Heka, Firestore, MySQL, sesión, límites |
+| `src/domain` | Reglas puras: estados, fechas, indicadores, score |
+| `src/features`, `src/components` | Interfaz |
 | `src/styles` | Hoja de estilos |
-
-## Publicación
-
-Cada cambio en `main` se prueba y se publica solo. En el repositorio, `Settings → Pages → Source` debe estar en
-**GitHub Actions**.
 
 ## Configuración
 
-- `NEXT_PUBLIC_API_BASE`: dirección de la API (por defecto, la de producción). Es pública: nunca poner secretos aquí.
-- La API debe permitir por CORS el origen donde se publique el panel.
+Las variables están descritas en `.env.example`. En producción van en hPanel → sitio → variables de entorno.
+Los secretos nunca se suben al repositorio ni se anteponen con `NEXT_PUBLIC_`.
