@@ -86,12 +86,21 @@ function conBloqueo(tarea) {
   bloqueo.waitLock(20000);
   try { return tarea(); } finally { bloqueo.releaseLock(); }
 }
-/** La fila es de la cuenta si coincide su documento, su centro de costo o su correo. */
-function esDeLaCuenta(cuenta, documento, seller, email) {
-  return (!!cuenta.cedula && texto(documento) === cuenta.cedula) ||
-    (!!cuenta.center && texto(seller) === cuenta.center) ||
-    (!!cuenta.email && texto(email).toLowerCase() === cuenta.email.toLowerCase());
+/** La fila es de la cuenta si coincide su documento, su centro de costo o su correo. `conteo` solo suma cantidades. */
+function esDeLaCuenta(cuenta, documento, seller, email, conteo) {
+  var numeros = function (v) { return texto(v).replace(/\D/g, ''); };
+  var minuscula = function (v) { return texto(v).toLowerCase(); };
+  var porDocumento = !!numeros(cuenta.cedula) && numeros(documento) === numeros(cuenta.cedula);
+  var porCentro = !!texto(cuenta.center) && minuscula(seller) === minuscula(cuenta.center);
+  var porCorreo = !!texto(cuenta.email) && minuscula(email) === minuscula(cuenta.email);
+  conteo.revisadas++;
+  if (porDocumento) conteo.porDocumento++;
+  if (porCentro) conteo.porCentro++;
+  if (porCorreo) conteo.porCorreo++;
+  return porDocumento || porCentro || porCorreo;
 }
+
+function nuevoConteo() { return { revisadas: 0, porDocumento: 0, porCentro: 0, porCorreo: 0, hojasFaltantes: [] }; }
 
 // ---------- consultas ----------
 function avisos() {
@@ -117,28 +126,33 @@ function idHojaRecogida(nombre) {
 
 function listarRecogidas(cuenta) {
   var salida = [];
+  var conteo = nuevoConteo();
   Object.keys(COLUMNAS).forEach(function (nombre) {
     var c = COLUMNAS[nombre];
+    var libro = SpreadsheetApp.openById(idHojaRecogida(nombre));
+    // Una pestaña que no exista no debe dejar sin historial a las demás.
+    if (!libro.getSheetByName(nombre)) return conteo.hojasFaltantes.push(nombre);
     filas(idHojaRecogida(nombre), nombre).forEach(function (f) {
       if (!texto(f[c.radicado])) return;
-      if (!esDeLaCuenta(cuenta, c.documento === undefined ? '' : f[c.documento], f[c.seller], f[c.email])) return;
+      if (!esDeLaCuenta(cuenta, c.documento === undefined ? '' : f[c.documento], f[c.seller], f[c.email], conteo)) return;
       salida.push({ fecha: fechaIso(f[0]), radicado: texto(f[c.radicado]), aliado: nombre, ciudad: texto(f[c.ciudad]),
         direccion: texto(f[c.direccion]), estado: texto(f[c.estado]) || 'Pendiente' });
     });
   });
   salida.sort(function (a, b) { return b.fecha.localeCompare(a.fecha); });
-  return { ok: true, rows: salida.slice(0, 300) };
+  return { ok: true, rows: salida.slice(0, 300), conteo: conteo };
 }
 
 function listarSuministros(cuenta) {
+  var conteo = nuevoConteo();
   var salida = filas(prop('SHEET_SUMINISTROS'), 'Suministros')
-    .filter(function (f) { return texto(f[12]) && esDeLaCuenta(cuenta, f[2], f[3], f[1]); })
+    .filter(function (f) { return texto(f[12]) && esDeLaCuenta(cuenta, f[2], f[3], f[1], conteo); })
     .map(function (f) {
       return { fecha: fechaIso(f[0]), radicado: texto(f[12]), aliado: texto(f[6]), tipoInsumo: texto(f[10]),
         ciudad: texto(f[7]), cantidad: texto(f[11]), estado: texto(f[13]) || 'Pendiente', guia: texto(f[14]) || 'Pendiente' };
     });
   salida.sort(function (a, b) { return b.fecha.localeCompare(a.fecha); });
-  return { ok: true, rows: salida.slice(0, 300) };
+  return { ok: true, rows: salida.slice(0, 300), conteo: conteo };
 }
 
 // ---------- recogidas ----------

@@ -29,6 +29,17 @@ async function destination(account: Account, body: Body) {
   };
 }
 
+/** Historial desde la hoja. Al registro van solo cantidades; el navegador no recibe el conteo. */
+async function history(kind: 'pickups' | 'supplies', account: Account) {
+  if (demo(account)) return reply({ ok: true, rows: [] });
+  const { cedula, email } = account;
+  const center = await centerOf(account);
+  const { conteo, ...result } = await sheets(`${kind}.list`, { cedula, email, center });
+  const rows = Array.isArray(result.rows) ? result.rows.length : null;
+  console.log('[estado]', kind, JSON.stringify({ ok: result.ok, error: result.error, filas: rows, conCentro: !!center, conCorreo: email.includes('@'), conteo }));
+  return reply(result);
+}
+
 const actions: Record<string, (account: Account, body: Body) => Promise<Response>> = {
   async profile(account) {
     const locations = demo(account) ? [DEMO_LOCATION] : await locationsOf(await centerOf(account));
@@ -43,17 +54,8 @@ const actions: Record<string, (account: Account, body: Body) => Promise<Response
     return reply(demo(account) ? { ok: true, imagenes: [] } : await sheets('notices'));
   },
 
-  async pickups(account) {
-    if (demo(account)) return reply({ ok: true, rows: [] });
-    const { cedula, email } = account;
-    return reply(await sheets('pickups.list', { cedula, email, center: await centerOf(account) }));
-  },
-
-  async supplies(account) {
-    if (demo(account)) return reply({ ok: true, rows: [] });
-    const { cedula, email } = account;
-    return reply(await sheets('supplies.list', { cedula, email, center: await centerOf(account) }));
-  },
+  pickups: (account) => history('pickups', account),
+  supplies: (account) => history('supplies', account),
 
   async pickup(account, body) {
     const barrio = (body.barrio ?? '').trim().slice(0, 80);
